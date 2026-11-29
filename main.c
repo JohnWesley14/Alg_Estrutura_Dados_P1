@@ -1,186 +1,189 @@
 #include <stdio.h>
+#include "ranking.h"
 
-int main() {
-    int capacity = 0;      
-    int size = 0;           
-    int input_value;
-    int search_index;
-    int delete_index;
-    int menu_option = 10;
-
-    printf("Digite o limite de recordes da maquina de Arcade: ");
-    scanf("%d", &capacity);
-
-    int array[capacity];
-
-    // Preenchimento inicial
-    printf("\n--- Registrando High Scores Iniciais ---\n");
-    for (int i = 0; i < capacity; i++) {
-        printf("Digite a pontuacao para a posicao %d do ranking: ", i);
-        scanf("%d", &input_value);
-        array[i] = input_value;
-        size++;
+static int read_int(const char *prompt, int *out_value) {
+    printf("%s", prompt);
+    if (scanf("%d", out_value) != 1) {
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF) {
+        }
+        return 0;
     }
+    return 1;
+}
 
-    printf("\n--- Tabela de High Scores Inicial ---\n");
-    for (int i = 0; i < size; i++) {
-        printf("Posicao no Ranking: %d\n", i);
-        printf("Pontuacao: %d\n", array[i]);
-        printf("------------------- \n");
+static void print_ranking(const Ranking *ranking) {
+    int quantidade = ranking_quantidade(ranking);
+    printf("\n--- Ranking do Arcade (%d recordes) ---\n", quantidade);
+    if (quantidade == 0) {
+        printf("Nenhum recorde registrado ainda.\n");
+        return;
+    }
+    for (int i = 0; i < quantidade; i++) {
+        int pontuacao = 0;
+        if (ranking_consultar(ranking, i, &pontuacao)) {
+            printf("-------------------\n");
+            printf("Posicao: %d \nPontos: %d \n", i, pontuacao);
+            printf("-------------------\n");
+        }
+    }
+}
+
+int main(void) {
+    Ranking ranking;
+    int capacidade = 0;
+    int menu_option = -1;
+
+    while (1) {
+        if (!read_int("Digite o limite de recordes da maquina de Arcade (1 a 100): ", &capacidade)) {
+            printf("Entrada invalida! Digite um numero inteiro.\n");
+            continue;
+        }
+        if (ranking_inicializar(&ranking, capacidade)) {
+            break;
+        }
+        printf("Capacidade invalida! Escolha um valor entre 1 e %d.\n", MAX_RECORDES);
     }
 
     while (menu_option != 0) {
-        printf("\n0 - Desligar Maquina ");
+        printf("\n0 - Desligar Maquina");
         printf("\n1 - Buscar por pontuacao exata");
         printf("\n2 - Buscar recorde por posicao no ranking");
         printf("\n3 - Apagar recorde da posicao");
         printf("\n4 - Atualizar recorde na posicao (Novo High Score)");
         printf("\n5 - Exibir Ranking Completo");
-        printf("\n6 - Exibir Top High Scores ");
-        printf("\n\nEscolha a acao do sistema: ");
-        scanf("%d", &menu_option);
+        printf("\n6 - Exibir Top High Scores");
+        printf("\n7 - Inserir novo recorde");
 
-        // 1. Busca por valor
+        if (!read_int("\n\nEscolha a acao do sistema: ", &menu_option)) {
+            printf("Opcao invalida! Digite um numero inteiro.\n");
+            menu_option = -1;
+            continue;
+        }
+
         if (menu_option == 1) {
+            int input_value = 0;
             printf("\n-----------------------------------\n");
-            printf("Digite a pontuacao exata que deseja buscar: ");
-            scanf("%d", &input_value);
-
-            int is_found = 0;
-            int found_index = -1;
-
-            for (int i = 0; i < size; i++) {
-                if (array[i] == input_value) {
-                    found_index = i;
-                    is_found = 1;
-                }
+            if (!read_int("Digite a pontuacao exata que deseja buscar: ", &input_value)) {
+                printf("Entrada invalida!\n");
+                continue;
             }
-
-            if (is_found) {
+            int found_index = ranking_buscar(&ranking, input_value);
+            if (found_index != -1) {
                 printf("Pontuacao encontrada! Esta na posicao: %d do ranking.\n", found_index);
             } else {
                 printf("Nenhum jogador atingiu essa pontuacao exata ainda.\n");
             }
-        }
-
-        // 2. Buscar por índice
-        if (menu_option == 2) {
+        } else if (menu_option == 2) {
+            int quantidade = ranking_quantidade(&ranking);
             printf("\n-----------------------------------\n");
-            if (size == 0) {
+            if (quantidade == 0) {
                 printf("A tabela de recordes esta vazia!\n");
             } else {
-                printf("Diga a posicao do ranking que deseja consultar (0 a %d): ", size - 1);
-                scanf("%d", &search_index);
-
-                if (search_index >= 0 && search_index < size) {
-                    printf("\nO recorde na posicao [%d] e de: %d pontos\n", search_index, array[search_index]);
+                int search_index = 0;
+                printf("Diga a posicao do ranking que deseja consultar (0 a %d): ", quantidade - 1);
+                if (!read_int("", &search_index)) {
+                    printf("Entrada invalida!\n");
+                    continue;
+                }
+                int pontuacao = 0;
+                if (ranking_consultar(&ranking, search_index, &pontuacao)) {
+                    printf("\nO recorde na posicao [%d] e de: %d pontos\n", search_index, pontuacao);
                 } else {
                     printf("Posicao de ranking inexistente!\n");
                 }
             }
-        }
-
-        // 3. Deletar por índice
-        if (menu_option == 3) {
+        } else if (menu_option == 3) {
+            int quantidade = ranking_quantidade(&ranking);
             printf("\n-----------------------------------\n");
-            if (size == 0) {
+            if (quantidade == 0) {
                 printf("A tabela de recordes esta vazia!\n");
             } else {
-                printf("Diga a posicao do recorde a ser apagado (0 a %d): ", size - 1);
-                scanf("%d", &delete_index);
-
-                if (delete_index < 0 || delete_index >= size) {
-                    printf("Erro: Posicao de ranking invalida!\n");
-                } else {
-                    for (int i = delete_index; i < size - 1; i++) {
-                        array[i] = array[i + 1];
-                    }
-
-                    size--;
+                int delete_index = 0;
+                printf("Diga a posicao do recorde a ser apagado (0 a %d): ", quantidade - 1);
+                if (!read_int("", &delete_index)) {
+                    printf("Entrada invalida!\n");
+                    continue;
+                }
+                if (ranking_remover(&ranking, delete_index)) {
                     printf("Recorde apagado com sucesso do sistema!\n\n");
-
                     printf("--- Tabela de Recordes Atualizada ---\n");
-                    if (size == 0) {
+                    int nova_quantidade = ranking_quantidade(&ranking);
+                    if (nova_quantidade == 0) {
                         printf("Nao ha mais nenhum recorde registrado.\n");
                     } else {
-                        for (int i = 0; i < size; i++) {
-                            printf("Posicao [%d]: %d pontos\n", i, array[i]);
+                        for (int i = 0; i < nova_quantidade; i++) {
+                            int pontuacao = 0;
+                            if (ranking_consultar(&ranking, i, &pontuacao)) {
+                                printf("Posicao [%d]: %d pontos\n", i, pontuacao);
+                            }
                         }
                     }
                     printf("\n-----------------------------------\n");
-                }
-            }
-        }
-
-        // 4. Atualizar por índice
-        if (menu_option == 4) {
-            int update_index;
-            int new_value;
-            printf("\n-----------------------------------\n");
-
-            if (size == 0) {
-                printf("A tabela esta vazia! Nao ha recorde para sobrescrever.\n");
-            } else {
-                printf("Digite a posicao que o novo High Score ocupara (0 a %d): ", size - 1);
-                scanf("%d", &update_index);
-
-                if (update_index >= 0 && update_index < size) {
-                    printf("Digite a nova pontuacao para a posicao %d: ", update_index);
-                    scanf("%d", &new_value);
-                    array[update_index] = new_value;
-
-                    menu_option = 5;
                 } else {
                     printf("Erro: Posicao de ranking invalida!\n");
                 }
             }
-        }
-
-        // 5. Listar Array
-        if (menu_option == 5) {
-            printf("\n--- Ranking do Arcade (%d recordes) ---\n", size);
-            if (size == 0) {
-                printf("Nenhum recorde registrado ainda.\n");
+        } else if (menu_option == 4) {
+            int quantidade = ranking_quantidade(&ranking);
+            printf("\n-----------------------------------\n");
+            if (quantidade == 0) {
+                printf("A tabela esta vazia! Nao ha recorde para sobrescrever.\n");
             } else {
-                for (int i = 0; i < size; i++) {
-                    printf("-------------------\n");
-                    printf("Posicao: %d \nPontos: %d \n", i, array[i]);
-                    printf("-------------------\n");
+                int update_index = 0;
+                int new_value = 0;
+                printf("Digite a posicao que o novo High Score ocupara (0 a %d): ", quantidade - 1);
+                if (!read_int("", &update_index)) {
+                    printf("Entrada invalida!\n");
+                    continue;
+                }
+                if (update_index < 0 || update_index >= quantidade) {
+                    printf("Erro: Posicao de ranking invalida!\n");
+                } else if (!read_int("Digite a nova pontuacao para a posicao: ", &new_value)) {
+                    printf("Entrada invalida!\n");
+                } else if (ranking_atualizar(&ranking, update_index, new_value)) {
+                    print_ranking(&ranking);
+                } else {
+                    printf("Erro ao atualizar recorde!\n");
                 }
             }
-        }
-
-        // 6. Exibir Top High Scores (Ordenado)
-        if (menu_option == 6) {
+        } else if (menu_option == 5) {
+            print_ranking(&ranking);
+        } else if (menu_option == 6) {
+            int quantidade = ranking_quantidade(&ranking);
             printf("\n--- Podio de High Scores ---\n");
-            if (size == 0) {
+            if (quantidade == 0) {
                 printf("Nenhum recorde registrado ainda.\n");
             } else {
-                // Cria uma cópia do vetor para não desorganizar os índices originais da máquina
-                int temp_array[size];
-                for (int i = 0; i < size; i++) {
-                    temp_array[i] = array[i];
-                }
-
-                // Ordena a cópia do maior para o menor (utilizando Bubble Sort)
-                for (int i = 0; i < size - 1; i++) {
-                    for (int j = 0; j < size - i - 1; j++) {
-                        if (temp_array[j] < temp_array[j + 1]) {
-                            int temp = temp_array[j];
-                            temp_array[j] = temp_array[j + 1];
-                            temp_array[j + 1] = temp;
-                        }
+                int temp_array[MAX_RECORDES];
+                int copiados = ranking_copiar_ordenado(&ranking, temp_array, MAX_RECORDES);
+                if (copiados >= 0) {
+                    for (int i = 0; i < copiados; i++) {
+                        printf("%dº Lugar: %d pontos\n", i + 1, temp_array[i]);
                     }
+                    printf("-------------------\n");
+                } else {
+                    printf("Erro ao ordenar recordes.\n");
                 }
-
-                // Exibe o ranking ordenado
-                for (int i = 0; i < size; i++) {
-                    printf("%dº Lugar: %d pontos\n", i + 1, temp_array[i]);
-                }
-                printf("-------------------\n");
             }
+        } else if (menu_option == 7) {
+            int new_score = 0;
+            printf("\n-----------------------------------\n");
+            if (!read_int("Digite a nova pontuacao a inserir: ", &new_score)) {
+                printf("Entrada invalida!\n");
+                continue;
+            }
+            if (ranking_inserir(&ranking, new_score)) {
+                printf("Recorde inserido com sucesso!\n");
+            } else {
+                printf("Erro: o ranking esta cheio!\n");
+            }
+        } else if (menu_option != 0) {
+            printf("Opcao invalida!\n");
         }
     }
 
     return 0;
 }
+
+//VAI PALMEIRAS
